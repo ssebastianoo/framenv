@@ -123,3 +123,46 @@ test("codex models come from its local cache, listed ones only", async () => {
   assert.deepEqual(codexModels(dir)[1].efforts, ["high"]);
   assert.deepEqual(codexModels(join(dir, "missing")).map((m) => m.id), [""]);
 });
+
+test("agy models are parsed from `agy models` output", async () => {
+  const { parseAgyModels } = await import("../dist/agent.js");
+  const out = [
+    "Fetching available models...",
+    "gemini-4-hydrogen-high\tGemini 4 Hydrogen (High)",
+    "gemini-4-hydrogen-xhigh\tGemini 4 Hydrogen (XHigh)",
+    "bad slug\tX",
+    "gemini-4-hydrogen-low\tGemini 4 Hydrogen (Low)",
+    "gemini-3.1-pro\tGemini 3.1 Pro",
+    "some-model-high\tSome Model Turbo",
+  ].join("\n");
+  assert.deepEqual(parseAgyModels(out).map((m) => [m.id, m.label, m.efforts]), [
+    ["gemini-4-hydrogen", "Gemini 4 Hydrogen", ["low", "high", "xhigh"]],
+    ["gemini-3.1-pro", "Gemini 3.1 Pro", []],
+    ["some-model-high", "Some Model Turbo", []],
+  ]);
+});
+
+test("agy stream-json becomes text and tool events, and the conversation is resumed", async () => {
+  const { AgentRunner } = await import("../dist/agent.js");
+  const events = [];
+  const agents = [{ id: "agy", kind: "agy", label: "Antigravity", models: [{ id: "", label: "Default", efforts: [] }] }];
+  const r = new AgentRunner({ agents, cwd: "/w", protoRel: "framenv" }, (e) => events.push(e));
+  r.runningKind = "agy";
+  const lines = [
+    { event: "init", conversation_id: "abc", init: { cwd: "/w" } },
+    { event: "step_update", step_update: { step_index: 2, state: "ACTIVE", step_type: "tool", tool_name: "write_file", tool_info: { parameters: { Path: "/w/framenv/index.html" } } } },
+    { event: "step_update", step_update: { step_index: 2, state: "DONE", step_type: "tool", tool_name: "write_file" } },
+    { event: "step_update", step_update: { step_index: 3, state: "ACTIVE", step_type: "agent_response", text_delta: "Hel" } },
+    { event: "step_update", step_update: { step_index: 3, state: "DONE", step_type: "agent_response", text_delta: "lo\n" } },
+    { event: "result", result: { status: "ERROR", error: "boom" } },
+  ];
+  for (const l of lines) r.handleLine(JSON.stringify(l));
+  assert.deepEqual(events.map((e) => [e.kind, e.text]), [["tool", "write_file framenv/index.html"], ["text", "Hello"], ["error", "boom"]]);
+  const { args } = r.command("do it", r.resolve({ agent: "agy" }));
+  assert.deepEqual(args.slice(-3), ["--conversation", "abc", "--print=do it"]);
+  agents[0].models.push({ id: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen", efforts: ["low", "high"] });
+  const withLevel = r.command("x", r.resolve({ agent: "agy", model: "gemini-4-hydrogen", effort: "high" })).args;
+  assert.equal(withLevel[withLevel.indexOf("--model") + 1], "gemini-4-hydrogen-high");
+  const bare = r.command("x", r.resolve({ agent: "agy", model: "gemini-4-hydrogen" })).args;
+  assert.equal(bare[bare.indexOf("--model") + 1], "gemini-4-hydrogen");
+});

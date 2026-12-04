@@ -7,7 +7,7 @@ framenv is an npm package (run with `npx`/`bunx framenv`). It serves HTML protot
 - `src/cli.ts`: argument parsing and the `init`, `skill` and serve commands.
 - `src/server.ts`: HTTP server. It serves the gallery (`/`), screens and static files, internal routes under `/__framenv/`, SSE live reload, and the chat endpoints.
 - `src/render.ts`: `<x-name>` component expansion and `<head>` injection. Pure functions, with no file system access.
-- `src/agent.ts`: builds the prompt, spawns claude, codex or a custom command, and parses their output into events.
+- `src/agent.ts`: builds the prompt, spawns claude, codex, agy (Antigravity) or a custom command, and parses their output into events.
 - `src/config.ts`: `.framenv/config.json` providers (extra claude/codex accounts, run with `CLAUDE_CONFIG_DIR`/`CODEX_HOME`). The project file wins over the global `~/.framenv/config.json`. The server rereads it on each gallery load and chat message.
 - `ui/`: browser code, plain JS and CSS with no build step.
   - `gallery.html`, `gallery.js` and `gallery.css` make up the gallery page.
@@ -43,7 +43,7 @@ Manual check: `node dist/cli.js init` and then `node dist/cli.js --agent none` i
 - **Gallery frames do not open their own SSE connection.** Browsers cap HTTP/1.1 connections per host, so `client.js` connects only when it is not inside the gallery, and the gallery reloads its iframes itself. Keep it that way.
 - **Gallery ↔ frame communication uses `postMessage`** with `framenv:*` message types (`ready`, `focus`, `pick`, `picked`, `highlight`, `refresh`, `cancel`, `theme`, `contextmenu`, plus `zoom`, `key` and `gesture`, which client.js forwards so canvas zoom works over frames). Update both `gallery.js` and `client.js` when changing a message.
 - **Component markers:** expanded components are wrapped in `<!--x:name-->…<!--/x:name-->`. The picker uses them to tell the agent which component file renders an element, so keep them if you change the expansion.
-- **Agent output formats:** `claude` uses `--output-format stream-json`, and the session id is kept for `--resume`. `codex exec --json` handles both the current `item.*` events and the older `msg` events. Check the CLIs' current output before changing these parsers.
+- **Agent output formats:** `claude` uses `--output-format stream-json`, and the session id is kept for `--resume`. `codex exec --json` handles both the current `item.*` events and the older `msg` events. `agy --output-format stream-json` sends `init`, `step_update` (reply text comes as `text_delta` pieces per `step_index`) and `result`; the `conversation_id` is kept for `--conversation`. Check the CLIs' current output before changing these parsers.
 - Device definitions are the `DEVICES` list in `ui/gallery.js`.
 - The prompt sent to agents is built in `buildPrompt` (`src/agent.ts`). Keep it consistent with `skill/SKILL.md`.
 

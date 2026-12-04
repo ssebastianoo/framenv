@@ -12,7 +12,7 @@ Run `npx framenv` (or `bunx framenv`) in any project. The first run creates the 
 
 ## Facts
 
-- Works with Claude Code, Codex and any CLI that takes a prompt, on the account you already have. There is no subscription and no model of its own.
+- Works with Claude Code, Codex, Antigravity and any CLI that takes a prompt, on the account you already have. There is no subscription and no model of its own.
 - Screens are plain HTML, one folder per screen. Components are written once in `components/` and used as `<x-name>` tags.
 - Tailwind v4 and the font ship inside the package, so it works offline. There are no runtime dependencies.
 - Screens can be exported as PNG images or self contained HTML pages.

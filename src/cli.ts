@@ -17,10 +17,10 @@ Usage
 Options
   -p, --port <n>        Port (default 4321, the next free one is used if taken)
   --host <host>         Interface to bind (default 127.0.0.1)
-  -a, --agent <agent>   Default agent: claude | codex | none | a command such as "aider --message {prompt}"
-                        (default: claude if installed, else codex). Installed agents and their
+  -a, --agent <agent>   Default agent: claude | codex | agy | none | a command such as "aider --message {prompt}"
+                        (default: claude if installed, else codex, else agy). Installed agents and their
                         models can be switched from the chat bar.
-  --agent-args <args>   Extra arguments for claude/codex, e.g. "--max-turns 20"
+  --agent-args <args>   Extra arguments for claude/codex/agy, e.g. "--max-turns 20"
                         More accounts (e.g. a second Claude config folder) are set from the gear in the
                         agent selector and saved in .framenv/config.json or ~/.framenv/config.json.
   -o, --open            Open the browser
@@ -152,7 +152,7 @@ async function serve(a: Args): Promise<void> {
   const root = resolve(a.dir ?? "framenv");
   if (!existsSync(root)) init(a.dir, true);
   const preferred = a.agent ?? process.env.FRAMENV_AGENT;
-  const { agents, command } = discoverAgents(preferred);
+  const { agents, command, ready } = discoverAgents(preferred);
   // The agent works from the folder that contains the prototype folder (usually the project root).
   const cwd = dirname(root);
   const server = new ProtoServer({
@@ -161,6 +161,7 @@ async function serve(a: Args): Promise<void> {
     host: a.host,
     agent: { agents, command, extraArgs: a.agentArgs ? splitArgs(a.agentArgs) : [], cwd, protoRel: relative(cwd, root) },
     providers: preferred !== "none",
+    agentsReady: ready,
   });
   const port = await server.listen();
   const unregister = register({ pid: process.pid, port, host: a.host, root, startedAt: Date.now() });

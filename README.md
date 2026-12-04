@@ -71,12 +71,13 @@ You can also show the agent what you want by drawing it:
 
 The pad has a pen, rectangle, ellipse, arrow, text and eraser (shortcuts P, R, O, A, T, E), colors, three line widths, undo/redo (⌘Z / ⇧⌘Z) and an optional note. The drawing is saved as a PNG in `.framenv/sketches/` next to the `framenv/` folder (the newest 20 are kept) and the agent is told to open it. Codex also gets it through `--image`. Everything runs locally: the server spawns the agent in the folder that contains `framenv/`.
 
-Pick the agent, model and reasoning level from the selector in the bar. It lists every installed agent: Claude Code (Default, Opus, Sonnet, Haiku, Fable, passed as `--model` and `--effort`) and Codex (the models in its local cache, passed as `--model` and `model_reasoning_effort`). "Default" leaves the agent's own setting alone. Use **+** to start a new conversation. Switching to a different agent also starts one.
+Pick the agent, model and reasoning level from the selector in the bar. It lists every installed agent: Claude Code (Default, Opus, Sonnet, Haiku, Fable, passed as `--model` and `--effort`) Codex (the models in its local cache, passed as `--model` and `model_reasoning_effort`) and Antigravity (the models from `agy models`; agy lists each reasoning level as its own model, so framenv groups them and passes `--model <model>-<level>`). "Default" leaves the agent's own setting alone. Use **+** to start a new conversation. Switching to a different agent also starts one.
 
 | `--agent` | What runs |
 | --- | --- |
 | `claude` (default if installed) | `claude -p … --output-format stream-json --permission-mode acceptEdits`. The conversation continues until you start a new chat. |
 | `codex` | `codex exec --json --full-auto …`. Each instruction starts a fresh run. |
+| `agy` | Antigravity: `agy --output-format stream-json --mode accept-edits --print=…`. The conversation continues with `--conversation` until you start a new chat. |
 | `"cmd … {prompt}"` | Any CLI, listed first in the selector. `{prompt}` is replaced with the full prompt (it is appended if missing). Its stdout is shown as text. |
 | `none` | Gallery only. |
 
@@ -105,7 +106,7 @@ framenv reads the project file first and falls back to the global one only when 
 }
 ```
 
-`agent` is `claude` or `codex`. `configDir` accepts `~`, and relative paths resolve against the project (or the home folder for the global file). The project file holds personal paths, so you may want to add `.framenv/` to `.gitignore`.
+`agent` is `claude` or `codex`. Antigravity has no setting for another config folder, so it can't be added as a provider. `configDir` accepts `~`, and relative paths resolve against the project (or the home folder for the global file). The project file holds personal paths, so you may want to add `.framenv/` to `.gitignore`.
 
 ## CLI
 
@@ -117,8 +118,8 @@ framenv kill [port]        Stop servers left running in the background (all, or 
 
 -p, --port <n>       default 4321 (the next free port is used if it is taken)
 --host <host>        default 127.0.0.1
--a, --agent <agent>  claude | codex | none | "<command> {prompt}"
---agent-args <args>  extra args for claude/codex
+-a, --agent <agent>  claude | codex | agy | none | "<command> {prompt}"
+--agent-args <args>  extra args for claude/codex/agy
 -o, --open           open the browser
 ```
 
