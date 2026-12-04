@@ -17,7 +17,7 @@ Usage
 Options
   -p, --port <n>        Port (default 4321, the next free one is used if taken)
   --host <host>         Interface to bind (default 127.0.0.1)
-  -a, --agent <agent>   Default agent: claude | codex | agy | none | a command such as "aider --message {prompt}"
+  -a, --agent <agent>   Default agent: claude | codex | agy (or antigravity) | none | a command such as "aider --message {prompt}"
                         (default: claude if installed, else codex, else agy). Installed agents and their
                         models can be switched from the chat bar.
   --agent-args <args>   Extra arguments for claude/codex/agy, e.g. "--max-turns 20"

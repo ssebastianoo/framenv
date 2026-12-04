@@ -829,7 +829,7 @@
         modelHome = null;
       },
       submit: async ({ image, route, device: d, message }) => {
-        const ctx = { message, agent: picker.choice, device: { name: d.name, width: d.w, height: d.h }, sketch: { image, mode, route } };
+        const ctx = { message, agent: sendChoice(), device: { name: d.name, width: d.w, height: d.h }, sketch: { image, mode, route } };
         if (mode === "over") ctx.screen = screen.path;
         await api("chat", ctx);
         if (mode === "over") setCurrent(screen.path, d.id);
@@ -1264,7 +1264,22 @@
     return { agent: agent.id, model: model.id, effort: effort || "" };
   }
 
-  const picker = { choice: normalizeChoice(store.get("choice", null)), view: null, query: "", active: 0, mode: "models" };
+  // `wanted` is the user's last pick as saved. `choice` is it made valid against the current list; it is
+  // rebuilt from `wanted` when the list changes, so a model list that loads late (Antigravity's)
+  // doesn't overwrite the saved pick with "Default".
+  const savedChoice = store.get("choice", null);
+  const picker = { wanted: savedChoice, choice: normalizeChoice(savedChoice), view: null, query: "", active: 0, mode: "models" };
+
+  /**
+   * The choice to send with a message. While Antigravity's model list is still loading (only "Default"
+   * so far), send the saved pick: the server waits for the list before checking it.
+   */
+  function sendChoice() {
+    const w = picker.wanted;
+    const agent = w && agentOf(w.agent);
+    const loading = agent && agent.kind === "agy" && agent.models.length === 1;
+    return loading && !modelOf(agent, w.model) ? w : picker.choice;
+  }
 
   function paintChoice() {
     const c = picker.choice;
@@ -1279,6 +1294,7 @@
 
   function setChoice(c) {
     picker.choice = normalizeChoice(c);
+    picker.wanted = picker.choice;
     store.set("choice", picker.choice);
     paintChoice();
     renderMenu();
@@ -1436,8 +1452,7 @@
     if (!agents) return;
     AGENTS.splice(0, AGENTS.length, ...agents);
     if (!AGENTS.length) return;
-    picker.choice = normalizeChoice(picker.choice);
-    store.set("choice", picker.choice);
+    picker.choice = normalizeChoice(picker.wanted);
     if (!agentOf(picker.view)) picker.view = picker.choice.agent;
     paintChoice();
   }
@@ -1645,7 +1660,7 @@
     const input = $("input");
     const message = input.value.trim();
     if (!message || state.busy) return;
-    const ctx = { message, agent: picker.choice };
+    const ctx = { message, agent: sendChoice() };
     if (state.current) {
       ctx.screen = state.current.screen;
       const d = deviceById(state.current.device);

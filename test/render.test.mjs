@@ -162,7 +162,48 @@ test("agy stream-json becomes text and tool events, and the conversation is resu
   assert.deepEqual(args.slice(-3), ["--conversation", "abc", "--print=do it"]);
   agents[0].models.push({ id: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen", efforts: ["low", "high"] });
   const withLevel = r.command("x", r.resolve({ agent: "agy", model: "gemini-4-hydrogen", effort: "high" })).args;
-  assert.equal(withLevel[withLevel.indexOf("--model") + 1], "gemini-4-hydrogen-high");
+  assert.equal(withLevel[withLevel.indexOf("--model") + 1], "gemini-4-hydrogen");
+  assert.equal(withLevel[withLevel.indexOf("--effort") + 1], "high");
   const bare = r.command("x", r.resolve({ agent: "agy", model: "gemini-4-hydrogen" })).args;
-  assert.equal(bare[bare.indexOf("--model") + 1], "gemini-4-hydrogen");
+  assert.ok(!bare.includes("--effort"));
+});
+
+test("agy Default takes only the levels every model has", async () => {
+  const { agyDefaultEfforts } = await import("../dist/agent.js");
+  const m = (id, efforts) => ({ id, label: id, efforts });
+  assert.deepEqual(agyDefaultEfforts([m("a", ["low", "medium", "high", "xhigh"]), m("b", ["low", "high", "max"]), m("c", [])]), ["low", "high"]);
+  assert.deepEqual(agyDefaultEfforts([m("c", [])]), []);
+});
+
+test("agy run failures: one error, a dead conversation is dropped, unfinished text is kept", async () => {
+  const { AgentRunner } = await import("../dist/agent.js");
+  const events = [];
+  const agents = [{ id: "agy", kind: "agy", label: "Antigravity", models: [{ id: "", label: "Default", efforts: [] }] }];
+  const r = new AgentRunner({ agents, cwd: "/w", protoRel: "framenv" }, (e) => events.push(e));
+  r.runningKind = "agy";
+  r.sessionId = "gone";
+  r.handleLine(JSON.stringify({ event: "result", result: { conversation_id: "", status: "ERROR", error: "conversation gone not found" } }));
+  assert.equal(r.sessionId, null);
+  assert.equal(r.errorShown, true);
+
+  // An error after real work keeps the conversation, and text from a step that never finished is shown.
+  events.length = 0;
+  r.agyWorked = false;
+  r.sessionId = "live";
+  r.handleLine(JSON.stringify({ event: "step_update", step_update: { step_index: 1, state: "ACTIVE", step_type: "agent_response", text_delta: "Half a rep" } }));
+  r.handleLine(JSON.stringify({ event: "result", result: { status: "ERROR", error: "quota" } }));
+  assert.equal(r.sessionId, "live");
+  assert.deepEqual(events.map((e) => [e.kind, e.text]), [["text", "Half a rep"], ["error", "quota"]]);
+});
+
+test("discoverAgents puts the preferred agent first and accepts antigravity for agy", async () => {
+  const { discoverAgents } = await import("../dist/agent.js");
+  assert.equal(discoverAgents("agy").agents[0].id, "agy");
+  assert.equal(discoverAgents("antigravity").agents[0].id, "agy");
+  assert.equal(discoverAgents("codex").agents[0].id, "codex");
+  assert.equal(discoverAgents("claude").agents[0].id, "claude");
+  const custom = discoverAgents("aider --message {prompt}");
+  assert.equal(custom.agents[0].id, "custom");
+  assert.equal(custom.command, "aider --message {prompt}");
+  assert.deepEqual(discoverAgents("none").agents, []);
 });

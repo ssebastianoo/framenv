@@ -407,6 +407,8 @@ export class ProtoServer {
         return this.json(res, 200, payload);
       }
       if (name === "chat") {
+        // A message sent right after startup waits for the model lists, so a saved model isn't refused as unknown.
+        await this.opts.agentsReady;
         if (!this.agent.busy) this.refreshAgents();
         if (!this.agent.agents.length) return this.json(res, 400, { error: "No agent configured. Restart with --agent claude|codex|agy|\"<command>\"" });
         if (this.agent.busy) return this.json(res, 409, { error: "The agent is still working" });

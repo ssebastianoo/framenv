@@ -71,7 +71,7 @@ You can also show the agent what you want by drawing it:
 
 The pad has a pen, rectangle, ellipse, arrow, text and eraser (shortcuts P, R, O, A, T, E), colors, three line widths, undo/redo (⌘Z / ⇧⌘Z) and an optional note. The drawing is saved as a PNG in `.framenv/sketches/` next to the `framenv/` folder (the newest 20 are kept) and the agent is told to open it. Codex also gets it through `--image`. Everything runs locally: the server spawns the agent in the folder that contains `framenv/`.
 
-Pick the agent, model and reasoning level from the selector in the bar. It lists every installed agent: Claude Code (Default, Opus, Sonnet, Haiku, Fable, passed as `--model` and `--effort`) Codex (the models in its local cache, passed as `--model` and `model_reasoning_effort`) and Antigravity (the models from `agy models`; agy lists each reasoning level as its own model, so framenv groups them and passes `--model <model>-<level>`). "Default" leaves the agent's own setting alone. Use **+** to start a new conversation. Switching to a different agent also starts one.
+Pick the agent, model and reasoning level from the selector in the bar. It lists every installed agent: Claude Code (Default, Opus, Sonnet, Haiku, Fable, passed as `--model` and `--effort`), Codex (the models in its local cache, passed as `--model` and `model_reasoning_effort`), and Antigravity (the models from `agy models`, passed as `--model` and `--effort`; agy lists each reasoning level as its own model, so framenv groups them). "Default" leaves the agent's own setting alone. Use **+** to start a new conversation. Switching to a different agent also starts one.
 
 | `--agent` | What runs |
 | --- | --- |
@@ -81,7 +81,7 @@ Pick the agent, model and reasoning level from the selector in the bar. It lists
 | `"cmd … {prompt}"` | Any CLI, listed first in the selector. `{prompt}` is replaced with the full prompt (it is appended if missing). Its stdout is shown as text. |
 | `none` | Gallery only. |
 
-`--agent` sets which agent is selected by default.
+`--agent` sets which agent is selected by default. `--agent antigravity` is the same as `--agent agy`.
 Pass extra flags with `--agent-args "--max-turns 20"`.
 
 ### Providers: more accounts

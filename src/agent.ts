@@ -103,12 +103,13 @@ function codexAgent(home?: string): AgentInfo {
   return { id: "codex", kind: "codex", label: "Codex", models: codexModels(home) };
 }
 
-const AGY_EFFORTS = ["minimal", "low", "medium", "high", "xhigh", "max"];
+/** The levels `agy --effort` accepts. */
+const AGY_EFFORTS = ["low", "medium", "high", "xhigh", "max"];
 
 /**
  * Models from `agy models` ("<slug>\t<label>" lines). It lists one slug per reasoning level
  * (`gemini-4-hydrogen-high`, "Gemini 4 Hydrogen (High)"); those are grouped into one model whose
- * efforts are the levels. The run passes `<model>-<effort>`, or the bare model for the default level.
+ * efforts are the levels. The run passes the bare model as `--model` and the level as `--effort`.
  */
 export function parseAgyModels(out: string): ModelInfo[] {
   const models: ModelInfo[] = [];
@@ -131,19 +132,37 @@ export function parseAgyModels(out: string): ModelInfo[] {
  * `ready` resolves once it has, so the server can send the new list to open galleries.
  */
 function agyAgent(): { agent: AgentInfo; ready: Promise<void> } {
-  const agent: AgentInfo = { id: "agy", kind: "agy", label: "Antigravity", models: [{ id: "", label: "Default", efforts: [] }] };
+  const def: ModelInfo = { id: "", label: "Default", efforts: [] };
+  const agent: AgentInfo = { id: "agy", kind: "agy", label: "Antigravity", models: [def] };
   const ready = new Promise<void>((done) => {
     const child = spawn("agy", ["models"], { stdio: ["ignore", "pipe", "ignore"] });
+    // Offline or signed out, it could hang; give up and keep "Default".
+    const timer = setTimeout(() => child.kill(), 10_000);
     let out = "";
     child.stdout.setEncoding("utf8");
     child.stdout.on("data", (c: string) => (out += c));
-    child.on("error", () => done());
+    child.on("error", () => {
+      clearTimeout(timer);
+      done();
+    });
     child.on("close", (code) => {
-      if (code === 0) agent.models.push(...parseAgyModels(out));
+      clearTimeout(timer);
+      if (code === 0) {
+        const models = parseAgyModels(out);
+        agent.models.push(...models);
+        def.efforts = agyDefaultEfforts(models);
+      }
       done();
     });
   });
   return { agent, ready };
+}
+
+/** Levels every listed model accepts, so "Default" can take one whichever model agy picks. */
+export function agyDefaultEfforts(models: ModelInfo[]): string[] {
+  const leveled = models.filter((m) => m.efforts.length);
+  if (!leveled.length) return [];
+  return leveled[0].efforts.filter((e) => leveled.every((m) => m.efforts.includes(e)));
 }
 
 /** Env var that points each agent at another config folder, i.e. another account. */
@@ -166,8 +185,9 @@ export function providerAgents(providers: { name: string; agent: "claude" | "cod
 }
 
 /**
- * Lists the agents to offer. `preferred` is the --agent value: claude/codex are included even if
- * not on PATH, any other value is a custom command. Returns the list and the default agent.
+ * Lists the agents to offer. `preferred` is the --agent value: claude, codex and agy (also
+ * `antigravity`) are included even if not on PATH and go first; any other value is a custom command.
+ * `ready` resolves once model lists that load in the background (Antigravity's) are in.
  */
 export function discoverAgents(preferred?: string): { agents: AgentInfo[]; command?: string; ready?: Promise<void> } {
   if (preferred === "none") return { agents: [] };
@@ -274,6 +294,10 @@ export class AgentRunner {
   private runningKind: AgentKind | null = null;
   /** Antigravity streams a reply as deltas per step; they are joined and shown when the step is done. */
   private agyText = new Map<number, string>();
+  /** Whether this run did any work, so a failed resume can be told from a failure mid-conversation. */
+  private agyWorked = false;
+  /** Set when the run already showed an error, so a non-zero exit doesn't repeat it from stderr. */
+  private errorShown = false;
   readonly history: AgentEvent[] = [];
 
   constructor(private opts: AgentOptions, private emit: Emit) {}
@@ -310,6 +334,7 @@ export class AgentRunner {
 
   private push(e: Omit<AgentEvent, "at">): void {
     const ev = { ...e, at: Date.now() };
+    if (ev.kind === "error") this.errorShown = true;
     if (ev.kind === "tool" && ev.text) ev.text = this.relPaths(ev.text);
     this.history.push(ev);
     if (this.history.length > 500) this.history.splice(0, this.history.length - 500);
@@ -350,8 +375,8 @@ export class AgentRunner {
         // accept-edits lets it write files without prompting; there is no terminal to approve anything else.
         const args = ["--output-format", "stream-json", "--mode", "accept-edits"];
         if (this.sessionId) args.push("--conversation", this.sessionId);
-        // agy lists the reasoning level as part of the model slug (see parseAgyModels).
-        if (c.model) args.push("--model", c.effort ? `${c.model}-${c.effort}` : c.model);
+        if (c.model) args.push("--model", c.model);
+        if (c.effort) args.push("--effort", c.effort);
         return { cmd: "agy", args: [...args, ...extra, `--print=${prompt}`] };
       }
       case "custom": {
@@ -381,6 +406,8 @@ export class AgentRunner {
     }
     this.runningKind = c.info.kind;
     this.agyText.clear();
+    this.agyWorked = false;
+    this.errorShown = false;
     const prompt = buildPrompt(ctx, this.opts.protoRel);
     const { cmd, args } = this.command(prompt, c, ctx.sketch?.file);
     this.push({ kind: "start", text: startText(ctx) });
@@ -414,10 +441,11 @@ export class AgentRunner {
     });
     child.on("close", (code, signal) => {
       if (buf.trim()) this.handleLine(buf.trim());
+      this.flushAgyText();
       this.child = null;
       if (signal) this.push({ kind: "done", text: "Stopped" });
       else if (code !== 0) {
-        this.push({ kind: "error", text: stderr.trim() || `${cmd} exited with code ${code}` });
+        if (!this.errorShown) this.push({ kind: "error", text: stderr.trim() || `${cmd} exited with code ${code}` });
         this.push({ kind: "done" });
       } else this.push({ kind: "done" });
     });
@@ -466,11 +494,18 @@ export class AgentRunner {
     }
   }
 
+  /** Shows reply text whose step never finished, e.g. when the run failed or was stopped. */
+  private flushAgyText(): void {
+    for (const text of this.agyText.values()) if (text.trim()) this.push({ kind: "text", text: text.trim() });
+    this.agyText.clear();
+  }
+
   /** `agy --output-format stream-json`: one init, many step_update and a final result event. */
   private handleAgy(msg: any): void {
-    if (typeof msg.conversation_id === "string") this.sessionId = msg.conversation_id;
+    if (typeof msg.conversation_id === "string" && msg.conversation_id) this.sessionId = msg.conversation_id;
     if (msg.event === "step_update") {
       const s = msg.step_update ?? {};
+      if (s.step_type === "agent_response" || s.step_type === "tool") this.agyWorked = true;
       if (s.step_type === "agent_response") {
         const i = Number(s.step_index);
         const text = (this.agyText.get(i) ?? "") + (typeof s.text_delta === "string" ? s.text_delta : "");
@@ -482,8 +517,13 @@ export class AgentRunner {
         this.push({ kind: "tool", text: describeTool(name, s.tool_info?.parameters) });
       }
     } else if (msg.event === "result") {
+      this.flushAgyText();
       const r = msg.result ?? {};
-      if (r.status && r.status !== "SUCCESS") this.push({ kind: "error", text: String(r.error?.message ?? r.error ?? `Antigravity: ${r.status}`) });
+      if (r.status && r.status !== "SUCCESS") {
+        // Nothing ran, e.g. the conversation is gone: start a new one next time instead of failing again.
+        if (!this.agyWorked) this.sessionId = null;
+        this.push({ kind: "error", text: String(r.error?.message ?? r.error ?? `Antigravity: ${r.status}`) });
+      }
     }
   }
 

@@ -100,7 +100,7 @@
         {
           "@type": "Question",
           "name": "Can using Antigravity through framenv get my Google account banned?",
-          "acceptedAnswer": { "@type": "Answer", "text": "No. framenv never touches your Google sign-in or calls Google's servers itself. It runs agy, Google's official Antigravity CLI, the same way you would in a terminal, so your account is used exactly as Google intends. Tools that put your Antigravity login into a third-party client are what risk a ban; framenv doesn't do that." }
+          "acceptedAnswer": { "@type": "Answer", "text": "framenv runs agy, Google's official Antigravity CLI, the same way you would in a terminal. agy signs in and talks to Google itself; framenv never reads your login or calls Google's API with it. That is how Google expects the CLI to be used, unlike tools that take your Antigravity login into a third-party client, which is what puts accounts at risk. framenv can't speak for Google, so the usual Antigravity terms still apply." }
         },
         {
           "@type": "Question",
@@ -312,7 +312,7 @@ framenv/
         </details>
         <details class="faq-item">
           <summary class="faq-q title-3"><h3 class="title-3">Can using Antigravity through framenv get my Google account banned?</h3><svg class="faq-caret" viewBox="0 0 256 256" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"/></svg></summary>
-          <p class="faq-a body-6 muted">No. framenv never touches your Google sign-in or calls Google's servers itself. It runs <code class="mono">agy</code>, Google's official Antigravity CLI, the same way you would in a terminal, so your account is used exactly as Google intends. Tools that put your Antigravity login into a third-party client are what risk a ban; framenv doesn't do that.</p>
+          <p class="faq-a body-6 muted">framenv runs <code class="mono">agy</code>, Google's official Antigravity CLI, the same way you would in a terminal. agy signs in and talks to Google itself; framenv never reads your login or calls Google's API with it. That is how Google expects the CLI to be used, unlike tools that take your Antigravity login into a third-party client, which is what puts accounts at risk. framenv can't speak for Google, so the usual Antigravity terms still apply.</p>
         </details>
         <details class="faq-item">
           <summary class="faq-q title-3"><h3 class="title-3">Will framenv change my app code?</h3><svg class="faq-caret" viewBox="0 0 256 256" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"/></svg></summary>
