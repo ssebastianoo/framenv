@@ -60,6 +60,8 @@ The bar at the bottom of the gallery sends an instruction to your agent along wi
 
 The agent edits the files in `framenv/` and the frames reload by themselves.
 
+When the prototype is new (only the blank starter screen) and the folder around it looks like an app (`package.json`, `pubspec.yaml`, `Cargo.toml`, `src/` and so on), a "Start from your app" card above the bar offers a prompt that has the agent recreate the app's screens in `framenv/`.
+
 ### Drawing
 
 You can also show the agent what you want by drawing it:

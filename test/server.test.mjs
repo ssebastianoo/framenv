@@ -44,3 +44,22 @@ test("summarizeEdits maps changed files to screens, components and the theme", a
   });
   assert.deepEqual(summarizeEdits([], screens, []), { screens: [], components: [], theme: false });
 });
+
+test("isStarter and looksLikeApp detect a fresh prototype inside an app", async () => {
+  const { isStarter, looksLikeApp } = await import("../dist/server.js");
+  const { TEMPLATES } = await import("../dist/assets.generated.js");
+  const { writeFileSync } = await import("node:fs");
+  const base = mkdtempSync(join(tmpdir(), "framenv-starter-"));
+  const root = join(base, "framenv");
+  mkdirSync(root);
+  assert.equal(isStarter(root), true, "no screens");
+  mkdirSync(join(root, "home"));
+  writeFileSync(join(root, "home", "index.html"), TEMPLATES["framenv/home/index.html"].replace(/\n/g, "\r\n"));
+  assert.equal(isStarter(root), true, "untouched starter");
+  writeFileSync(join(root, "home", "index.html"), "<title>Home</title><main>Hi</main>");
+  assert.equal(isStarter(root), false, "edited starter");
+
+  assert.equal(looksLikeApp(base), false);
+  writeFileSync(join(base, "package.json"), "{}");
+  assert.equal(looksLikeApp(base), true);
+});

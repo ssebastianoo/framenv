@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse, type Server } 
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, watch, writeFileSync, type FSWatcher } from "node:fs";
 import { join, resolve, sep, extname, relative } from "node:path";
 import { randomBytes } from "node:crypto";
-import { BINARY, TEXT, VERSION } from "./assets.generated.js";
+import { BINARY, TEMPLATES, TEXT, VERSION } from "./assets.generated.js";
 import { renderPage } from "./render.js";
 import { AgentRunner, providerAgents, type AgentChoice, type AgentEvent, type AgentInfo, type AgentOptions, type ChatContext } from "./agent.js";
 import { activeProviders, changeProviders, loadConfig, type ConfigState } from "./config.js";
@@ -111,6 +111,35 @@ export function summarizeEdits(files: Iterable<string>, screens: Screen[], compo
     components: components.filter((c) => out.components.has(c)),
     theme: out.theme,
   };
+}
+
+/**
+ * True while the prototype has no screens of its own yet: none at all, or only the untouched
+ * starter `home/` that `framenv init` writes.
+ */
+export function isStarter(root: string, screens: Screen[] = listScreens(root)): boolean {
+  if (!screens.length) return true;
+  if (screens.length !== 1 || screens[0].path !== "home/") return false;
+  try {
+    const norm = (s: string) => s.replace(/\r/g, "").trim();
+    return norm(readFileSync(join(root, "home", "index.html"), "utf8")) === norm(TEMPLATES["framenv/home/index.html"] ?? "");
+  } catch {
+    return false;
+  }
+}
+
+const APP_MARKERS = [
+  "package.json", "pubspec.yaml", "Cargo.toml", "go.mod", "pyproject.toml", "requirements.txt", "Gemfile",
+  "composer.json", "build.gradle", "build.gradle.kts", "Package.swift", "mix.exs", "deno.json", "src", "app",
+];
+
+/** Guesses whether the folder holding the prototype is an existing app the agent could import screens from. */
+export function looksLikeApp(dir: string): boolean {
+  try {
+    return readdirSync(dir).some((f) => APP_MARKERS.includes(f) || f.endsWith(".xcodeproj") || f.endsWith(".csproj"));
+  } catch {
+    return false;
+  }
 }
 
 export function listComponents(root: string): string[] {
@@ -240,6 +269,7 @@ export class ProtoServer {
             screens,
             components,
             edited: summarizeEdits(this.edited, screens, components),
+            starter: isStarter(this.opts.root, screens),
           });
         }, 120);
       });
@@ -427,6 +457,8 @@ export class ProtoServer {
           screens,
           components,
           edited: summarizeEdits(this.edited, screens, components),
+          starter: isStarter(this.opts.root, screens),
+          app: looksLikeApp(this.projectDir),
           agent: { busy: this.agent.busy, history: this.agent.history as AgentEvent[] },
           root: relative(process.cwd(), this.opts.root) || ".",
         });

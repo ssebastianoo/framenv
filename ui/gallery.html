@@ -75,6 +75,14 @@
 
 <div class="dock" id="dock">
   <div class="log" id="log" hidden></div>
+  <div class="suggest" id="suggest" hidden>
+    <div class="suggest-text">
+      <p class="suggest-title">Start from your app</p>
+      <p>This folder has an app in it. Ask the agent to recreate its screens here, then change them freely.</p>
+    </div>
+    <button type="button" class="btn primary" id="suggestUse">Import my screens</button>
+    <button type="button" class="icon-btn icon-sm" id="suggestClose" aria-label="Dismiss"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  </div>
   <form class="composer" id="composer">
     <div class="ctx" id="ctx">
       <button type="button" class="chip" id="targetChip" title="Screen and device the instruction refers to. Click a frame to change it."></button>
