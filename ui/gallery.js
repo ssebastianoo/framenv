@@ -1631,13 +1631,20 @@
     window.addEventListener("resize", () => !$("modelMenu").hidden && placeMenu());
   }
 
+  let runFailed = false;
   function onAgent(ev) {
     if (ev.kind === "start") {
+      runFailed = false;
       setBusy(true);
       setLogOpen(true);
     }
+    if (ev.kind === "error") runFailed = true;
     addLog(ev);
-    if (ev.kind === "done") setBusy(false);
+    if (ev.kind === "done") {
+      setBusy(false);
+      // Tuck the history away when the agent finishes, but keep a failed run open so the error can be read.
+      if (!runFailed) setLogOpen(false);
+    }
   }
 
   async function api(path, body) {
