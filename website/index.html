@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>framenv: prototype UI screens with Claude Code and Codex</title>
+<title>framenv: prototype UI screens with Claude Code, Codex and Antigravity</title>
 <meta name="description" content="framenv shows your coding agent's HTML screens in real device frames with Tailwind, components and live reload. One command, runs locally.">
 <meta name="author" content="ssebastianoo">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
@@ -16,7 +16,7 @@
 <meta property="og:site_name" content="framenv">
 <meta property="og:locale" content="en_US">
 <meta property="og:url" content="https://framenv.com/">
-<meta property="og:title" content="framenv: prototype UI screens with Claude Code and Codex">
+<meta property="og:title" content="framenv: prototype UI screens with Claude Code, Codex and Antigravity">
 <meta property="og:description" content="Your agent writes plain HTML. framenv shows every screen in MacBook, iPhone and Samsung frames with Tailwind, components and live reload. One command, runs locally.">
 <meta property="og:image" content="https://framenv.com/og.png">
 <meta property="og:image:type" content="image/png">
@@ -24,7 +24,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="framenv: Prototype every screen on every device. The gallery shows one screen in laptop and phone frames.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="framenv: prototype UI screens with Claude Code and Codex">
+<meta name="twitter:title" content="framenv: prototype UI screens with Claude Code, Codex and Antigravity">
 <meta name="twitter:description" content="Your agent writes plain HTML. framenv shows every screen in real device frames. One command, runs locally.">
 <meta name="twitter:image" content="https://framenv.com/og.png">
 <meta name="twitter:image:alt" content="framenv: Prototype every screen on every device. The gallery shows one screen in laptop and phone frames.">
@@ -67,7 +67,7 @@
         "Plain HTML screens, one folder per screen",
         "Tailwind v4 and reusable components as x-name tags",
         "Live reload across every device frame",
-        "Works with Claude Code, Codex or any CLI that takes a prompt",
+        "Works with Claude Code, Codex, Antigravity or any CLI that takes a prompt",
         "Element picker and chat bar that send instructions to your agent",
         "Export screens as PNG images or standalone HTML"
       ],
@@ -95,7 +95,12 @@
         {
           "@type": "Question",
           "name": "Which coding agents work with framenv?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Claude Code and Codex work out of the box, and you can pick the agent, model and reasoning level from the chat bar. Any other CLI that takes a prompt works too, for example --agent \"aider --message {prompt}\". You can also add extra Claude Code or Codex accounts as providers." }
+          "acceptedAnswer": { "@type": "Answer", "text": "Claude Code, Codex and Antigravity work out of the box, and you can pick the agent, model and reasoning level from the chat bar. Any other CLI that takes a prompt works too, for example --agent \"aider --message {prompt}\". You can also add extra Claude Code or Codex accounts as providers." }
+        },
+        {
+          "@type": "Question",
+          "name": "Can using Antigravity through framenv get my Google account banned?",
+          "acceptedAnswer": { "@type": "Answer", "text": "framenv runs agy, Google's official Antigravity CLI, the same way you would in a terminal. agy signs in and talks to Google itself; framenv never reads your login or calls Google's API with it. That is how Google expects the CLI to be used, unlike tools that take your Antigravity login into a third-party client, which is what puts accounts at risk. framenv can't speak for Google, so the usual Antigravity terms still apply." }
         },
         {
           "@type": "Question",
@@ -172,7 +177,7 @@
           <span class="l-done" aria-hidden="true">Copied</span>
         </span>
       </button>
-      <p class="caption-2 hero-note">Paste it into Claude Code, Codex or any agent you run.</p>
+      <p class="caption-2 hero-note">Paste it into Claude Code, Codex, Antigravity or any agent you run.</p>
       <span class="sr-only" id="copyStatus" role="status" aria-live="polite"></span>
     </div>
 
@@ -223,11 +228,12 @@
         <p class="caption-3 eyebrow">Your agent</p>
         <h2 id="agents-title" class="heading-3">No subscription, use your agent</h2>
         <ul class="agent-logos title-4" aria-label="Works with">
-          <!-- Claude and OpenAI marks from simple-icons (CC0), same as the gallery -->
+          <!-- Claude and OpenAI marks from simple-icons (CC0); the Antigravity mark is traced from its app icon, same as the gallery -->
           <li><span class="agent-mark agent-claude"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z"/></svg></span>Claude Code</li>
           <li><span class="agent-mark"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z"/></svg></span>Codex</li>
+          <li><span class="agent-mark"><svg width="20" height="20" viewBox="96 96 324 308" aria-hidden="true"><defs><linearGradient id="agy-h" x1="150" x2="370" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#4fbf5a"/><stop offset=".45" stop-color="#f5b400"/><stop offset=".75" stop-color="#f04a2e"/><stop offset="1" stop-color="#9b6fd6"/></linearGradient><linearGradient id="agy-v" x1="0" x2="0" y1="140" y2="262" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#3d8bfd" stop-opacity="0"/><stop offset=".75" stop-color="#3d8bfd" stop-opacity=".9"/><stop offset="1" stop-color="#3d8bfd"/></linearGradient><path id="agy-p" d="M108 378C150 340 170 290 190 210 205 150 225 108 258 108S311 150 326 210C346 290 366 340 408 378 416 386 410 394 398 392 360 386 340 350 318 312 300 282 282 262 258 262S216 282 198 312C176 350 156 386 118 392 106 394 100 386 108 378Z"/></defs><use href="#agy-p" fill="url(#agy-h)"/><use href="#agy-p" fill="url(#agy-v)"/></svg></span>Antigravity</li>
         </ul>
-        <p class="body-7 muted">framenv has no plan to buy and no model of its own. The chat bar runs Claude Code, Codex or any CLI you point it at, on the account you already have.</p>
+        <p class="body-7 muted">framenv has no plan to buy and no model of its own. The chat bar runs Claude Code, Codex, Antigravity or any CLI you point it at, on the account you already have.</p>
         <ul class="facts">
           <li><b class="title-3">Every installed agent</b><span class="body-6 muted">Pick the agent, model and reasoning level right from the chat bar.</span></li>
           <li><b class="title-3">More than one account</b><span class="body-6 muted">Add a work or side account as a provider. It runs with its own config folder.</span></li>
@@ -302,7 +308,11 @@ framenv/
         </details>
         <details class="faq-item">
           <summary class="faq-q title-3"><h3 class="title-3">Which coding agents work with framenv?</h3><svg class="faq-caret" viewBox="0 0 256 256" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"/></svg></summary>
-          <p class="faq-a body-6 muted">Claude Code and Codex work out of the box, and you pick the agent, model and reasoning level from the chat bar. Any other CLI that takes a prompt works too, for example <code class="mono">--agent "aider --message {prompt}"</code>. You can also add extra Claude Code or Codex accounts as providers.</p>
+          <p class="faq-a body-6 muted">Claude Code, Codex and Antigravity work out of the box, and you pick the agent, model and reasoning level from the chat bar. Any other CLI that takes a prompt works too, for example <code class="mono">--agent "aider --message {prompt}"</code>. You can also add extra Claude Code or Codex accounts as providers.</p>
+        </details>
+        <details class="faq-item">
+          <summary class="faq-q title-3"><h3 class="title-3">Can using Antigravity through framenv get my Google account banned?</h3><svg class="faq-caret" viewBox="0 0 256 256" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"/></svg></summary>
+          <p class="faq-a body-6 muted">framenv runs <code class="mono">agy</code>, Google's official Antigravity CLI, the same way you would in a terminal. agy signs in and talks to Google itself; framenv never reads your login or calls Google's API with it. That is how Google expects the CLI to be used, unlike tools that take your Antigravity login into a third-party client, which is what puts accounts at risk. framenv can't speak for Google, so the usual Antigravity terms still apply.</p>
         </details>
         <details class="faq-item">
           <summary class="faq-q title-3"><h3 class="title-3">Will framenv change my app code?</h3><svg class="faq-caret" viewBox="0 0 256 256" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"/></svg></summary>

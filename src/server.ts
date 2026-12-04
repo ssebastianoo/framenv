@@ -16,6 +16,8 @@ export interface ServerOptions {
   agent: AgentOptions;
   /** False with `--agent none`: chat stays off even if the config file lists providers. */
   providers?: boolean;
+  /** Resolves when model lists that load in the background (Antigravity's) are in; open galleries then get the new list. */
+  agentsReady?: Promise<void>;
 }
 
 const MIME: Record<string, string> = {
@@ -184,6 +186,7 @@ export class ProtoServer {
     this.baseAgents = opts.agent.agents;
     this.agent = new AgentRunner({ ...opts.agent }, (e) => this.broadcast("agent", e));
     this.refreshAgents();
+    opts.agentsReady?.then(() => this.broadcast("agents", { agents: this.configPayload(this.refreshAgents()).agents }));
     this.server = createServer((req, res) => {
       this.handle(req, res).catch((err) => {
         if (!res.headersSent) res.writeHead(500, { "content-type": "text/plain" });
@@ -404,8 +407,10 @@ export class ProtoServer {
         return this.json(res, 200, payload);
       }
       if (name === "chat") {
+        // A message sent right after startup waits for the model lists, so a saved model isn't refused as unknown.
+        await this.opts.agentsReady;
         if (!this.agent.busy) this.refreshAgents();
-        if (!this.agent.agents.length) return this.json(res, 400, { error: "No agent configured. Restart with --agent claude|codex|\"<command>\"" });
+        if (!this.agent.agents.length) return this.json(res, 400, { error: "No agent configured. Restart with --agent claude|codex|agy|\"<command>\"" });
         if (this.agent.busy) return this.json(res, 409, { error: "The agent is still working" });
         // Sketches carry a PNG, so chat bodies may be larger than the other POSTs.
         const body = (await this.readBody(req, 25_000_000)) as Omit<ChatContext, "sketch"> & { agent?: AgentChoice; sketch?: SketchInput };

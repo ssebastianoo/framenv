@@ -4,7 +4,7 @@ import { readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-export type AgentKind = "claude" | "codex" | "custom";
+export type AgentKind = "claude" | "codex" | "agy" | "custom";
 
 export interface ModelInfo {
   /** Value passed to the CLI; "" means the agent's own default. */
@@ -103,6 +103,68 @@ function codexAgent(home?: string): AgentInfo {
   return { id: "codex", kind: "codex", label: "Codex", models: codexModels(home) };
 }
 
+/** The levels `agy --effort` accepts. */
+const AGY_EFFORTS = ["low", "medium", "high", "xhigh", "max"];
+
+/**
+ * Models from `agy models` ("<slug>\t<label>" lines). It lists one slug per reasoning level
+ * (`gemini-4-hydrogen-high`, "Gemini 4 Hydrogen (High)"); those are grouped into one model whose
+ * efforts are the levels. The run passes the bare model as `--model` and the level as `--effort`.
+ */
+export function parseAgyModels(out: string): ModelInfo[] {
+  const models: ModelInfo[] = [];
+  for (const line of out.split("\n")) {
+    const [slug, label] = line.split("\t").map((x) => x.trim());
+    if (!slug || !label || !/^[\w.:-]+$/.test(slug)) continue;
+    const m = /^(.+)-([a-z]+)$/.exec(slug);
+    const level = m && AGY_EFFORTS.includes(m[2]) && label.toLowerCase().endsWith(`(${m[2]})`) ? m[2] : "";
+    const id = level ? m![1] : slug;
+    let model = models.find((x) => x.id === id);
+    if (!model) models.push((model = { id, label: level ? label.replace(/\s*\([^)]*\)$/, "") : label, efforts: [] }));
+    if (level && !model.efforts.includes(level)) model.efforts.push(level);
+  }
+  for (const x of models) x.efforts.sort((a, b) => AGY_EFFORTS.indexOf(a) - AGY_EFFORTS.indexOf(b));
+  return models;
+}
+
+/**
+ * Antigravity's CLI. `agy models` asks Google's server (about 2s), so the list fills in after startup;
+ * `ready` resolves once it has, so the server can send the new list to open galleries.
+ */
+function agyAgent(): { agent: AgentInfo; ready: Promise<void> } {
+  const def: ModelInfo = { id: "", label: "Default", efforts: [] };
+  const agent: AgentInfo = { id: "agy", kind: "agy", label: "Antigravity", models: [def] };
+  const ready = new Promise<void>((done) => {
+    const child = spawn("agy", ["models"], { stdio: ["ignore", "pipe", "ignore"] });
+    // Offline or signed out, it could hang; give up and keep "Default".
+    const timer = setTimeout(() => child.kill(), 10_000);
+    let out = "";
+    child.stdout.setEncoding("utf8");
+    child.stdout.on("data", (c: string) => (out += c));
+    child.on("error", () => {
+      clearTimeout(timer);
+      done();
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      if (code === 0) {
+        const models = parseAgyModels(out);
+        agent.models.push(...models);
+        def.efforts = agyDefaultEfforts(models);
+      }
+      done();
+    });
+  });
+  return { agent, ready };
+}
+
+/** Levels every listed model accepts, so "Default" can take one whichever model agy picks. */
+export function agyDefaultEfforts(models: ModelInfo[]): string[] {
+  const leveled = models.filter((m) => m.efforts.length);
+  if (!leveled.length) return [];
+  return leveled[0].efforts.filter((e) => leveled.every((m) => m.efforts.includes(e)));
+}
+
 /** Env var that points each agent at another config folder, i.e. another account. */
 export const CONFIG_ENV: Record<"claude" | "codex", string> = { claude: "CLAUDE_CONFIG_DIR", codex: "CODEX_HOME" };
 
@@ -123,23 +185,34 @@ export function providerAgents(providers: { name: string; agent: "claude" | "cod
 }
 
 /**
- * Lists the agents to offer. `preferred` is the --agent value: claude/codex are included even if
- * not on PATH, any other value is a custom command. Returns the list and the default agent.
+ * Lists the agents to offer. `preferred` is the --agent value: claude, codex and agy (also
+ * `antigravity`) are included even if not on PATH and go first; any other value is a custom command.
+ * `ready` resolves once model lists that load in the background (Antigravity's) are in.
  */
-export function discoverAgents(preferred?: string): { agents: AgentInfo[]; command?: string } {
+export function discoverAgents(preferred?: string): { agents: AgentInfo[]; command?: string; ready?: Promise<void> } {
   if (preferred === "none") return { agents: [] };
   const agents: AgentInfo[] = [];
   let command: string | undefined;
-  if (preferred && preferred !== "claude" && preferred !== "codex") {
+  if (preferred === "antigravity") preferred = "agy";
+  const builtin = ["claude", "codex", "agy"] as const;
+  if (preferred && !(builtin as readonly string[]).includes(preferred)) {
     command = preferred;
     agents.push({ id: "custom", kind: "custom", label: splitArgs(preferred)[0] ?? "Custom", models: [{ id: "", label: "Default", efforts: [] }] });
   }
-  const claude = preferred === "claude" || hasCommand("claude");
-  const codex = preferred === "codex" || hasCommand("codex");
-  if (preferred === "codex" && codex) agents.push(codexAgent());
-  if (claude) agents.push(claudeAgent());
-  if (codex && preferred !== "codex") agents.push(codexAgent());
-  return { agents, command };
+  let ready: Promise<void> | undefined;
+  const make = {
+    claude: claudeAgent,
+    codex: () => codexAgent(),
+    agy: () => {
+      const a = agyAgent();
+      ready = a.ready;
+      return a.agent;
+    },
+  };
+  // The preferred agent goes first, so it is the default; the others follow if installed.
+  const order = [...builtin].sort((a, b) => Number(b === preferred) - Number(a === preferred));
+  for (const k of order) if (k === preferred || hasCommand(k)) agents.push(make[k]());
+  return { agents, command, ready };
 }
 
 /** Splits a command template into argv, honoring single and double quotes. */
@@ -206,7 +279,10 @@ function shortJson(v: unknown, max = 160): string {
 
 function describeTool(name: string, input: Record<string, unknown> | undefined): string {
   if (!input) return name;
-  const target = input.file_path ?? input.path ?? input.pattern ?? input.command ?? input.url;
+  // Claude/Codex use snake_case keys; Antigravity uses PascalCase ones (Path, CommandLine, …).
+  const target =
+    input.file_path ?? input.path ?? input.pattern ?? input.command ?? input.url ??
+    input.Path ?? input.AbsolutePath ?? input.TargetFile ?? input.CommandLine ?? input.Pattern ?? input.Query ?? input.Url;
   return target ? `${name} ${shortJson(target, 400)}` : name;
 }
 
@@ -216,6 +292,12 @@ export class AgentRunner {
   /** Agent id of the current conversation; switching agents (or accounts) starts a new one. */
   private sessionAgent: string | null = null;
   private runningKind: AgentKind | null = null;
+  /** Antigravity streams a reply as deltas per step; they are joined and shown when the step is done. */
+  private agyText = new Map<number, string>();
+  /** Whether this run did any work, so a failed resume can be told from a failure mid-conversation. */
+  private agyWorked = false;
+  /** Set when the run already showed an error, so a non-zero exit doesn't repeat it from stderr. */
+  private errorShown = false;
   readonly history: AgentEvent[] = [];
 
   constructor(private opts: AgentOptions, private emit: Emit) {}
@@ -252,6 +334,7 @@ export class AgentRunner {
 
   private push(e: Omit<AgentEvent, "at">): void {
     const ev = { ...e, at: Date.now() };
+    if (ev.kind === "error") this.errorShown = true;
     if (ev.kind === "tool" && ev.text) ev.text = this.relPaths(ev.text);
     this.history.push(ev);
     if (this.history.length > 500) this.history.splice(0, this.history.length - 500);
@@ -288,6 +371,14 @@ export class AgentRunner {
         if (image) args.push(`--image=${image}`);
         return { cmd: "codex", args: [...args, ...extra, "--", prompt] };
       }
+      case "agy": {
+        // accept-edits lets it write files without prompting; there is no terminal to approve anything else.
+        const args = ["--output-format", "stream-json", "--mode", "accept-edits"];
+        if (this.sessionId) args.push("--conversation", this.sessionId);
+        if (c.model) args.push("--model", c.model);
+        if (c.effort) args.push("--effort", c.effort);
+        return { cmd: "agy", args: [...args, ...extra, `--print=${prompt}`] };
+      }
       case "custom": {
         const parts = splitArgs(this.opts.command ?? "");
         let used = false;
@@ -314,6 +405,9 @@ export class AgentRunner {
       this.sessionAgent = sessionKey;
     }
     this.runningKind = c.info.kind;
+    this.agyText.clear();
+    this.agyWorked = false;
+    this.errorShown = false;
     const prompt = buildPrompt(ctx, this.opts.protoRel);
     const { cmd, args } = this.command(prompt, c, ctx.sketch?.file);
     this.push({ kind: "start", text: startText(ctx) });
@@ -347,10 +441,11 @@ export class AgentRunner {
     });
     child.on("close", (code, signal) => {
       if (buf.trim()) this.handleLine(buf.trim());
+      this.flushAgyText();
       this.child = null;
       if (signal) this.push({ kind: "done", text: "Stopped" });
       else if (code !== 0) {
-        this.push({ kind: "error", text: stderr.trim() || `${cmd} exited with code ${code}` });
+        if (!this.errorShown) this.push({ kind: "error", text: stderr.trim() || `${cmd} exited with code ${code}` });
         this.push({ kind: "done" });
       } else this.push({ kind: "done" });
     });
@@ -359,7 +454,7 @@ export class AgentRunner {
   private env(agent: AgentInfo): NodeJS.ProcessEnv {
     const env: NodeJS.ProcessEnv = { ...process.env, FRAMENV: "1" };
     const dir = this.opts.dirs?.[agent.id];
-    if (dir && agent.kind !== "custom") env[CONFIG_ENV[agent.kind]] = dir;
+    if (dir && (agent.kind === "claude" || agent.kind === "codex")) env[CONFIG_ENV[agent.kind]] = dir;
     return env;
   }
 
@@ -383,6 +478,7 @@ export class AgentRunner {
       return this.push({ kind: "text", text: line });
     }
     if (this.runningKind === "claude") this.handleClaude(msg);
+    else if (this.runningKind === "agy") this.handleAgy(msg);
     else this.handleCodex(msg);
   }
 
@@ -395,6 +491,39 @@ export class AgentRunner {
       }
     } else if (msg.type === "result" && msg.is_error) {
       this.push({ kind: "error", text: String(msg.result ?? msg.subtype ?? "The agent reported an error") });
+    }
+  }
+
+  /** Shows reply text whose step never finished, e.g. when the run failed or was stopped. */
+  private flushAgyText(): void {
+    for (const text of this.agyText.values()) if (text.trim()) this.push({ kind: "text", text: text.trim() });
+    this.agyText.clear();
+  }
+
+  /** `agy --output-format stream-json`: one init, many step_update and a final result event. */
+  private handleAgy(msg: any): void {
+    if (typeof msg.conversation_id === "string" && msg.conversation_id) this.sessionId = msg.conversation_id;
+    if (msg.event === "step_update") {
+      const s = msg.step_update ?? {};
+      if (s.step_type === "agent_response" || s.step_type === "tool") this.agyWorked = true;
+      if (s.step_type === "agent_response") {
+        const i = Number(s.step_index);
+        const text = (this.agyText.get(i) ?? "") + (typeof s.text_delta === "string" ? s.text_delta : "");
+        if (s.state !== "DONE") return void this.agyText.set(i, text);
+        this.agyText.delete(i);
+        if (text.trim()) this.push({ kind: "text", text: text.trim() });
+      } else if (s.step_type === "tool" && s.state === "ACTIVE") {
+        const name = s.tool_name ?? s.tool_info?.name ?? "tool";
+        this.push({ kind: "tool", text: describeTool(name, s.tool_info?.parameters) });
+      }
+    } else if (msg.event === "result") {
+      this.flushAgyText();
+      const r = msg.result ?? {};
+      if (r.status && r.status !== "SUCCESS") {
+        // Nothing ran, e.g. the conversation is gone: start a new one next time instead of failing again.
+        if (!this.agyWorked) this.sessionId = null;
+        this.push({ kind: "error", text: String(r.error?.message ?? r.error ?? `Antigravity: ${r.status}`) });
+      }
     }
   }
 
