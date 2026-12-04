@@ -4,3 +4,4 @@ bin
 src/assets.generated.ts
 .DS_Store
 playground
+video
