@@ -1663,11 +1663,55 @@
     return data;
   }
 
+  // ---------- pasted images ----------
+  const MAX_IMAGES = 5;
+  const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
+  const attachments = []; // data URLs
+
+  function renderAttachments() {
+    const box = $("attachments");
+    box.textContent = "";
+    box.hidden = !attachments.length;
+    attachments.forEach((src, i) => {
+      const n = el("div", "attach");
+      const img = el("img", "", { src, alt: "Attached image " + (i + 1) });
+      const x = el("button", "", { type: "button", "aria-label": "Remove image" });
+      x.textContent = "×";
+      x.addEventListener("click", () => {
+        attachments.splice(i, 1);
+        renderAttachments();
+      });
+      n.append(img, x);
+      box.appendChild(n);
+    });
+  }
+
+  function addImageFile(file) {
+    if (!IMAGE_TYPES.includes(file.type)) return;
+    if (attachments.length >= MAX_IMAGES) return;
+    const r = new FileReader();
+    r.onload = () => {
+      if (attachments.length >= MAX_IMAGES) return;
+      attachments.push(String(r.result));
+      renderAttachments();
+    };
+    r.readAsDataURL(file);
+  }
+
+  /** Pasting images (a screenshot, a copied picture) attaches them; plain text pastes as usual. */
+  function onPaste(e) {
+    const files = [...(e.clipboardData ? e.clipboardData.files : [])].filter((f) => f.type.startsWith("image/"));
+    if (!files.length) return;
+    e.preventDefault();
+    for (const f of files) addImageFile(f);
+  }
+
   async function send() {
     const input = $("input");
     const message = input.value.trim();
-    if (!message || state.busy) return;
+    if ((!message && !attachments.length) || state.busy) return;
     const ctx = { message, agent: sendChoice() };
+    if (attachments.length) ctx.images = attachments.slice();
     if (state.current) {
       ctx.screen = state.current.screen;
       const d = deviceById(state.current.device);
@@ -1677,6 +1721,8 @@
     try {
       await api("chat", ctx);
       input.value = "";
+      attachments.length = 0;
+      renderAttachments();
       autosize();
     } catch (err) {
       setLogOpen(true);
@@ -1774,6 +1820,7 @@
         }
       });
       $("input").addEventListener("input", autosize);
+      $("input").addEventListener("paste", onPaste);
       $("pick").addEventListener("click", () => setPicking(!state.picking));
       $("clearElement").addEventListener("click", clearSelection);
       $("stop").addEventListener("click", () => api("stop").catch(() => {}));

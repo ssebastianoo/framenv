@@ -77,6 +77,17 @@ test("sketch prompts point the agent at the drawing", () => {
   assert.match(over, /Instruction:\nBigger$/);
 });
 
+test("pasted images are listed in the prompt", () => {
+  const one = buildPrompt({ message: "Match this", images: [".framenv/attachments/paste-1.png"] }, "framenv");
+  assert.match(one, /attached an image to this message/);
+  assert.match(one, /- \.framenv\/attachments\/paste-1\.png/);
+  assert.match(one, /Instruction:\nMatch this$/);
+  const two = buildPrompt({ message: "", images: ["a.png", "b.jpg"] }, "framenv");
+  assert.match(two, /attached 2 images/);
+  assert.match(two, /Instruction:\nUse the attached images\.$/);
+  assert.doesNotMatch(buildPrompt({ message: "x" }, "framenv"), /attached/);
+});
+
 test("normalizeRoute only accepts plain new routes", async () => {
   const { normalizeRoute } = await import("../dist/server.js");
   assert.equal(normalizeRoute("Settings"), "settings/");

@@ -358,6 +358,34 @@ export class ProtoServer {
     return { file, mode: s.mode, route };
   }
 
+  /**
+   * Checks images pasted into the chat and writes them to `.framenv/attachments/` in the project, where the
+   * agent can open them. Keeps the newest ATTACH_KEEP files.
+   */
+  private saveImages(images: unknown): string[] {
+    if (!Array.isArray(images) || !images.length) return [];
+    if (images.length > ATTACH_MAX) throw new Error(`Attach at most ${ATTACH_MAX} images`);
+    const dir = join(this.projectDir, ".framenv", "attachments");
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    const out: string[] = [];
+    const decoded = images.map((img) => {
+      const m = /^data:image\/(png|jpeg|gif|webp);base64,([A-Za-z0-9+/=]+)$/.exec(typeof img === "string" ? img : "");
+      if (!m) throw new Error("Attached files must be PNG, JPEG, GIF or WebP images");
+      return { ext: m[1] === "jpeg" ? "jpg" : m[1], data: Buffer.from(m[2], "base64") };
+    });
+    mkdirSync(dir, { recursive: true });
+    decoded.forEach((d, i) => {
+      const name = `paste-${stamp}-${i + 1}.${d.ext}`;
+      writeFileSync(join(dir, name), d.data);
+      out.push(relative(this.projectDir, join(dir, name)).split(sep).join("/"));
+    });
+    try {
+      const old = readdirSync(dir).filter((f) => /^paste-.*\.(png|jpg|gif|webp)$/.test(f)).sort();
+      for (const f of old.slice(0, Math.max(0, old.length - ATTACH_KEEP))) rmSync(join(dir, f), { force: true });
+    } catch {}
+    return out;
+  }
+
   private async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     if (!this.hostAllowed(req)) return this.send(res, 403, "text/plain", "Forbidden host");
     const url = new URL(req.url ?? "/", "http://localhost");
@@ -412,13 +440,15 @@ export class ProtoServer {
         if (!this.agent.busy) this.refreshAgents();
         if (!this.agent.agents.length) return this.json(res, 400, { error: "No agent configured. Restart with --agent claude|codex|agy|\"<command>\"" });
         if (this.agent.busy) return this.json(res, 409, { error: "The agent is still working" });
-        // Sketches carry a PNG, so chat bodies may be larger than the other POSTs.
-        const body = (await this.readBody(req, 25_000_000)) as Omit<ChatContext, "sketch"> & { agent?: AgentChoice; sketch?: SketchInput };
+        // Sketches and pasted images are data URLs, so chat bodies may be larger than the other POSTs.
+        const body = (await this.readBody(req, 40_000_000)) as Omit<ChatContext, "sketch" | "images"> & { agent?: AgentChoice; sketch?: SketchInput; images?: unknown };
         if (typeof body.message !== "string") body.message = "";
-        if (!body.message.trim() && !body.sketch) return this.json(res, 400, { error: "Empty message" });
-        const ctx: ChatContext = { ...body, sketch: undefined };
+        const hasImages = Array.isArray(body.images) && body.images.length > 0;
+        if (!body.message.trim() && !body.sketch && !hasImages) return this.json(res, 400, { error: "Empty message" });
+        const ctx: ChatContext = { ...body, sketch: undefined, images: undefined };
         try {
           if (body.sketch) ctx.sketch = this.saveSketch(body.sketch, body.screen);
+          if (hasImages) ctx.images = this.saveImages(body.images);
         } catch (e: any) {
           return this.json(res, 400, { error: e.message });
         }
@@ -501,6 +531,8 @@ interface SketchInput {
 }
 
 const SKETCH_KEEP = 20;
+const ATTACH_KEEP = 40;
+const ATTACH_MAX = 5;
 
 /** "/Account/Billing" -> "account/billing/". Returns "" for anything that is not a plain, new-screen-safe route. */
 export function normalizeRoute(input: string): string {

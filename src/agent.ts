@@ -48,6 +48,8 @@ export interface ChatContext {
    * "new" asks for a new screen at `route`; "over" means the user drew on top of a screenshot of `screen`.
    */
   sketch?: { file: string; mode: "new" | "over"; route?: string };
+  /** Images pasted into the chat, saved in the project. Paths are relative to the agent's folder. */
+  images?: string[];
 }
 
 export interface AgentOptions {
@@ -231,6 +233,7 @@ export function buildPrompt(ctx: ChatContext, protoRel: string): string {
     "Tailwind CSS v4, a CSS reset, the Inter font and live reload are injected automatically: never add <script>, <link> or CDN imports for them, and do not start or restart the server. Tailwind's dark: variant follows the gallery's light/dark toggle.",
     `Only edit files inside ${protoRel}/. The browser reloads by itself when you save.`,
     "",
+    ...imageLines(ctx),
   ];
   if (ctx.sketch?.mode === "new") {
     const route = ctx.sketch.route ?? "";
@@ -258,14 +261,28 @@ export function buildPrompt(ctx: ChatContext, protoRel: string): string {
     }
     lines.push("Rendered HTML of the element (components already expanded):", "```html", ctx.element.html, "```");
   }
-  lines.push("", "Instruction:", ctx.message.trim() || "Apply the changes drawn in the sketch.");
+  lines.push("", "Instruction:", ctx.message.trim() || (ctx.sketch ? "Apply the changes drawn in the sketch." : "Use the attached images."));
   return lines.join("\n");
+}
+
+/** Tells the agent about pasted images; added to every prompt kind. */
+function imageLines(ctx: ChatContext): string[] {
+  if (!ctx.images?.length) return [];
+  const list = ctx.images.map((f) => `- ${f}`).join("\n");
+  return [
+    `The user attached ${ctx.images.length === 1 ? "an image" : `${ctx.images.length} images`} to this message. Open ${ctx.images.length === 1 ? "it" : "them"} and look before you start:`,
+    list,
+    "Use them as a reference for what the user describes (a screenshot, mockup or inspiration). Do not copy them into the prototype folder unless the instruction asks for the image itself.",
+    "",
+  ];
 }
 
 /** The line shown in the chat log for an instruction. */
 function startText(ctx: ChatContext): string {
   const msg = ctx.message.trim();
-  if (!ctx.sketch) return msg;
+  const n = ctx.images?.length ?? 0;
+  const pics = n ? `${n} image${n === 1 ? "" : "s"}` : "";
+  if (!ctx.sketch) return pics ? (msg ? `${msg} (${pics})` : pics) : msg;
   const what = ctx.sketch.mode === "new" ? `Sketch → new screen /${ctx.sketch.route ?? ""}` : `Sketch over /${ctx.screen ?? ""}`;
   return msg ? `${what}: ${msg}` : what;
 }
@@ -353,7 +370,7 @@ export class AgentRunner {
     return { agent: agent.id, model: model.id, effort, info: agent };
   }
 
-  private command(prompt: string, c: Required<AgentChoice> & { info: AgentInfo }, image?: string): { cmd: string; args: string[] } {
+  private command(prompt: string, c: Required<AgentChoice> & { info: AgentInfo }, images: string[] = []): { cmd: string; args: string[] } {
     const extra = this.opts.extraArgs ?? [];
     switch (c.info.kind) {
       case "claude": {
@@ -368,7 +385,7 @@ export class AgentRunner {
         if (c.model) args.push("--model", c.model);
         if (c.effort) args.push("-c", `model_reasoning_effort="${c.effort}"`);
         // --image takes several values, so the `=` form and `--` keep it from swallowing the prompt.
-        if (image) args.push(`--image=${image}`);
+        for (const image of images) args.push(`--image=${image}`);
         return { cmd: "codex", args: [...args, ...extra, "--", prompt] };
       }
       case "agy": {
@@ -409,7 +426,7 @@ export class AgentRunner {
     this.agyWorked = false;
     this.errorShown = false;
     const prompt = buildPrompt(ctx, this.opts.protoRel);
-    const { cmd, args } = this.command(prompt, c, ctx.sketch?.file);
+    const { cmd, args } = this.command(prompt, c, [...(ctx.sketch ? [ctx.sketch.file] : []), ...(ctx.images ?? [])]);
     this.push({ kind: "start", text: startText(ctx) });
 
     const child = spawn(cmd, args, {

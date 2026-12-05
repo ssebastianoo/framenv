@@ -57,6 +57,7 @@ The bar at the bottom of the gallery sends an instruction to your agent along wi
 
 - the current screen and device frame (click a frame to choose them)
 - the selected element's selector, HTML and the component it comes from (use the picker button, then click an element in any frame)
+- images you paste into the bar (up to 5, PNG, JPEG, GIF or WebP): a screenshot, a mockup or inspiration. They are saved in `.framenv/attachments/` next to the `framenv/` folder (the newest 40 are kept) and the agent is told to open them. Codex also gets them through `--image`.
 
 The agent edits the files in `framenv/` and the frames reload by themselves.
 
