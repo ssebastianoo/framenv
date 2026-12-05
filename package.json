@@ -1,6 +1,6 @@
 {
   "name": "framenv",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Prototype server for coding agents: HTML screens with Tailwind and components, shown together in device frames, with a chat bar that drives your agent.",
   "type": "module",
   "bin": {
